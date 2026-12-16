@@ -1,0 +1,60 @@
+
+name: Build Guardian SOS APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'guardian-sos-dec-16-2026-1-38-01-am.zip'
+      - '.github/workflows/build-apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-36-ext1" "build-tools;36.0.0"
+
+      - name: Extract Guardian SOS
+        run: |
+          mkdir source
+          unzip -q guardian-sos-dec-16-2026-1-38-01-am.zip -d source
+
+      - name: Prepare signing key
+        run: |
+          keytool -genkeypair -v \
+            -keystore source/debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug
+        working-directory: source
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Guardian-SOS-APK
+          path: source/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          
